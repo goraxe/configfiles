@@ -112,6 +112,16 @@ local function client_menu_toggle_fn()
 end
 -- }}}
 
+-- {{{ Startup
+
+-- gnome-keyring is managed by systemd --user on this system.
+-- Avoid starting a duplicate daemon from Awesome.
+
+-- Autostart Todoist once per Awesome session.
+awful.spawn.once("flatpak run --env=XDG_CURRENT_DESKTOP=GNOME --command=todoist com.todoist.Todoist --password-store=gnome-libsecret")
+
+-- }}}
+
 -- {{{ Menu
 -- Create a launcher widget and a main menu
 myawesomemenu = {
@@ -442,6 +452,8 @@ globalkeys = gears.table.join(
 
     awful.key({ modkey,           }, "l",     function () awful.tag.incmwfact( 0.05)          end,
               {description = "increase master width factor", group = "layout"}),
+    awful.key({ modkey, "Mod1" }, "l",     function () awful.spawn("xscreensaver-command -lock") end,
+              {description = "lock screen", group = "launcher"}),
     awful.key({ modkey,           }, "h",     function () awful.tag.incmwfact(-0.05)          end,
               {description = "decrease master width factor", group = "layout"}),
     awful.key({ modkey, "Shift"   }, "h",     function () awful.tag.incnmaster( 1, nil, true) end,
@@ -471,6 +483,12 @@ globalkeys = gears.table.join(
     -- Applications
     awful.key({ modkey, }, "b", function() awful.spawn(browser) end,
               { description = "open a browser", group = "launcher" }),
+    awful.key({ modkey }, "o", function() awful.spawn("flatpak run md.obsidian.Obsidian") end,
+              { description = "open Obsidian", group = "launcher" }),
+    awful.key({ modkey }, "t", function() awful.spawn("flatpak run --env=XDG_CURRENT_DESKTOP=GNOME --command=todoist com.todoist.Todoist --password-store=gnome-libsecret") end,
+              { description = "open Todoist", group = "launcher" }),
+    awful.key({ modkey, "Shift" }, "t", function() awful.spawn.with_shell("sh -c 'sleep 0.2; \"$HOME/bin/todoist-quick-add-focus\"'") end,
+              { description = "open Todoist quick add", group = "launcher" }),
 
     -- Prompt
     awful.key({ modkey, "Shift" },            "r",     function () awful.screen.focused().mypromptbox:run() end,
@@ -512,11 +530,11 @@ clientkeys = gears.table.join(
               {description = "toggle floating", group = "client"}),
     awful.key({ modkey, "Control" }, "Return", function (c) c:swap(awful.client.getmaster()) end,
               {description = "move to master", group = "client"}),
-    awful.key({ modkey,           }, "o",      function (c) c:move_to_screen()               end,
+    awful.key({ modkey, "Shift"   }, "o",      function (c) c:move_to_screen()               end,
               {description = "move to screen", group = "client"}),
-    awful.key({ modkey, }, "t",      function (c) awful.spawn("picom-trans -c --toggle")            end,
-              {description = "toggle keep on top", group = "client"}),
-    awful.key({ modkey,  "Shift" }, "t",      function (c) c.ontop = not c.ontop            end,
+    awful.key({ modkey, "Mod1" }, "t",      function (c) awful.spawn("picom-trans -c --toggle")            end,
+              {description = "toggle transparency", group = "client"}),
+    awful.key({ modkey,  "Control" }, "t",      function (c) c.ontop = not c.ontop            end,
               {description = "toggle keep on top", group = "client"}),
     awful.key({ modkey,           }, "n",
         function (c)
@@ -666,6 +684,14 @@ awful.rules.rules = {
     -- Set Slack to always map to comms tag
     { rule = { class = "Slack" },
       properties = { tag = "comms" } },
+
+    -- Launch Obsidian on the focus tag and follow it there.
+    { rule = { class = "md.obsidian.Obsidian" },
+      properties = { tag = "focus", switchtotag = true } },
+
+    -- Launch Todoist on the focus tag without switching to it.
+    { rule = { class = "todoist" },
+      properties = { tag = "focus" } },
     -- conky rules
     conky.rules(),
 }

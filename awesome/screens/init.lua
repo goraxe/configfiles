@@ -240,8 +240,8 @@ local function add_secendary_screen_tags(s, selected)
   })
 
   awful.tag.add("focus", {
-    layout = awful.layout.suit.spiral.dwindle,
-    master_width_factor = 10,
+    layout = awful.layout.suit.tile,
+    master_width_factor = 0.75,
 
     screen = s,
   })
