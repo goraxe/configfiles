@@ -1,0 +1,57 @@
+#!/bin/sh
+# Run Firefox inside a bubblewrap sandbox, in a transient systemd scope
+# capped at 8G of RAM (bwrap itself cannot limit memory; the cgroup does).
+set -eu
+
+MEM_MAX="${FIREFOX_MEM_MAX:-8G}"
+uid="$(id -u)"
+run="/run/user/$uid"
+
+set -- \
+    --ro-bind /usr /usr \
+    --ro-bind /etc /etc \
+    --ro-bind-try /opt /opt \
+    --symlink usr/bin /bin \
+    --symlink usr/sbin /sbin \
+    --symlink usr/lib /lib \
+    --symlink usr/lib64 /lib64 \
+    --proc /proc \
+    --dev /dev \
+    --tmpfs /dev/shm \
+    --dev-bind-try /dev/dri /dev/dri \
+    --ro-bind /sys /sys \
+    --tmpfs /tmp \
+    --ro-bind /tmp/.X11-unix /tmp/.X11-unix \
+    --tmpfs "$run" \
+    --ro-bind-try /run/dbus /run/dbus \
+    --ro-bind-try /run/resolvconf /run/resolvconf \
+    --ro-bind-try /run/systemd/resolve /run/systemd/resolve \
+    --ro-bind-try "$run/bus" "$run/bus" \
+    --ro-bind-try "$run/pulse" "$run/pulse" \
+    --ro-bind-try "$run/pipewire-0" "$run/pipewire-0" \
+    --ro-bind-try "$run/doc" "$run/doc" \
+    --ro-bind-try "$run/dconf" "$run/dconf" \
+    --tmpfs "$HOME" \
+    --ro-bind-try "${XAUTHORITY:-$HOME/.Xauthority}" "${XAUTHORITY:-$HOME/.Xauthority}" \
+    --bind "$HOME/.mozilla" "$HOME/.mozilla" \
+    --bind "$HOME/.cache/mozilla" "$HOME/.cache/mozilla" \
+    --bind "$HOME/Downloads" "$HOME/Downloads" \
+    --ro-bind-try "$HOME/.local/share/fonts" "$HOME/.local/share/fonts" \
+    --ro-bind-try "$HOME/.config/fontconfig" "$HOME/.config/fontconfig" \
+    --ro-bind-try "$HOME/.config/gtk-3.0" "$HOME/.config/gtk-3.0" \
+    --ro-bind-try "$HOME/.gtkrc-2.0" "$HOME/.gtkrc-2.0" \
+    --ro-bind-try "$HOME/.icons" "$HOME/.icons" \
+    --setenv HOME "$HOME" \
+    --unshare-pid \
+    --unshare-uts \
+    --unshare-cgroup-try \
+    --die-with-parent \
+    --new-session \
+    -- /usr/bin/firefox "$@"
+
+mkdir -p "$HOME/.mozilla" "$HOME/.cache/mozilla" "$HOME/Downloads"
+
+exec systemd-run --user --scope --quiet \
+    --unit="firefox-sandbox-$$" \
+    -p MemoryMax="$MEM_MAX" \
+    /usr/bin/bwrap "$@"

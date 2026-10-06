@@ -65,7 +65,8 @@ beautiful.init("/home/goraxe/.config/awesome/theme.lua")
 
 -- This is used later as the default terminal and editor to run.
 terminal = "kitty"
-browser = "firefox"
+-- Firefox runs in a bubblewrap sandbox capped at 8G RAM (see bin/firefox-sandbox)
+browser = gears.filesystem.get_configuration_dir() .. "bin/firefox-sandbox"
 editor = os.getenv("EDITOR") or "vim"
 editor_cmd = terminal .. " -e " .. editor
 
