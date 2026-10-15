@@ -773,3 +773,9 @@ end)
 client.connect_signal("focus", function(c) c.border_color = beautiful.border_focus end)
 client.connect_signal("unfocus", function(c) c.border_color = beautiful.border_normal end)
 -- }}}
+
+-- {{{ Autostart
+-- syncthing itself runs as a lingering systemd user unit; only start the tray UI here.
+-- Guarded so an awesome restart doesn't spawn a second copy.
+awful.spawn.with_shell("pgrep -u \"$USER\" -f syncthing-gtk >/dev/null || syncthing-gtk --minimized")
+-- }}}
