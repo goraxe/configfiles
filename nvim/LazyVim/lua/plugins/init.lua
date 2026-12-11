@@ -1,6 +1,34 @@
 
-local diagnostics = "rust-analyzer"
--- vim.g.lazyvim_rust_diagnostics
+local diagnostics = vim.g.lazyvim_rust_diagnostics or "rust-analyzer"
+
+-- Memory cap for rust-analyzer's own cgroup scope (covers its cargo/proc-macro children too)
+local ra_memory_max = "6G"
+
+-- Launch rust-analyzer in its own transient systemd scope so an OOM kill
+-- (kernel MemoryMax or systemd-oomd) takes out only rust-analyzer, not nvim/the tmux pane.
+local function rust_analyzer_cmd()
+  local ra = vim.fn.exepath("rust-analyzer")
+  if ra == "" then
+    ra = "rust-analyzer"
+  end
+  local cmd = { ra, "--log-file", require("rustaceanvim.config.internal").server.logfile }
+  if vim.fn.executable("systemd-run") ~= 1 then
+    return cmd
+  end
+  local unit = ("rust-analyzer-nvim%d-%d"):format(vim.fn.getpid(), vim.uv.hrtime())
+  return vim.list_extend({
+    "systemd-run",
+    "--user",
+    "--scope",
+    "--quiet",
+    "--collect",
+    "--slice=lsp.slice",
+    "--unit=" .. unit,
+    "-p", "MemoryMax=" .. ra_memory_max,
+    "-p", "ManagedOOMMemoryPressure=kill",
+    "--",
+  }, cmd)
+end
 
 return {
   {
@@ -26,7 +54,17 @@ return {
   "mrcjkb/rustaceanvim",
   ft = { "rust" },
   opts = {
+    tools = {
+      -- rustaceanvim otherwise injects check.command = "clippy"
+      enable_clippy = false,
+    },
+    dap = {
+      -- don't `cargo build` every binary on LSP attach just to pre-load debug configs;
+      -- use :RustLsp debuggables / :DapContinue when needed
+      autoload_configurations = false,
+    },
     server = {
+      cmd = rust_analyzer_cmd,
       on_attach = function(_, bufnr)
         vim.keymap.set("n", "<leader>cR", function()
           vim.cmd.RustLsp("codeAction")
@@ -45,8 +83,8 @@ return {
               enable = true,
             },
           },
-          -- Add clippy lints for Rust if using rust-analyzer
-          checkOnSave = diagnostics == "rust-analyzer",
+          -- Disable cargo check/clippy on save
+          checkOnSave = false,
           -- Enable diagnostics if using rust-analyzer
           diagnostics = {
             enable = diagnostics == "rust-analyzer",
@@ -79,9 +117,8 @@ return {
       local codelldb = vim.fn.exepath("codelldb")
       local codelldb_lib_ext = io.popen("uname"):read("*l") == "Linux" and ".so" or ".dylib"
       local library_path = vim.fn.expand("$MASON/opt/lldb/lib/liblldb" .. codelldb_lib_ext)
-      opts.dap = {
-        adapter = require("rustaceanvim.config").get_codelldb_adapter(codelldb, library_path),
-      }
+      opts.dap = opts.dap or {}
+      opts.dap.adapter = require("rustaceanvim.config").get_codelldb_adapter(codelldb, library_path)
     end
     vim.g.rustaceanvim = vim.tbl_deep_extend("keep", vim.g.rustaceanvim or {}, opts or {})
     if vim.fn.executable("rust-analyzer") == 0 then
