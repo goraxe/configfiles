@@ -6,6 +6,8 @@ set -eu
 MEM_MAX="${FIREFOX_MEM_MAX:-8G}"
 uid="$(id -u)"
 run="/run/user/$uid"
+# KeePassXC browser integration socket dir (keepassxc-proxy connects here)
+keepassxc="app/org.keepassxc.KeePassXC"
 
 set -- \
     --ro-bind /usr /usr \
@@ -22,7 +24,7 @@ set -- \
     --ro-bind /sys /sys \
     --tmpfs /tmp \
     --ro-bind /tmp/.X11-unix /tmp/.X11-unix \
-    --tmpfs "$run" \
+    --perms 0700 --tmpfs "$run" \
     --ro-bind-try /run/dbus /run/dbus \
     --ro-bind-try /run/resolvconf /run/resolvconf \
     --ro-bind-try /run/systemd/resolve /run/systemd/resolve \
@@ -31,6 +33,7 @@ set -- \
     --ro-bind-try "$run/pipewire-0" "$run/pipewire-0" \
     --ro-bind-try "$run/doc" "$run/doc" \
     --ro-bind-try "$run/dconf" "$run/dconf" \
+    --ro-bind "$run/$keepassxc" "$run/$keepassxc" \
     --tmpfs "$HOME" \
     --ro-bind-try "${XAUTHORITY:-$HOME/.Xauthority}" "${XAUTHORITY:-$HOME/.Xauthority}" \
     --bind "$HOME/.mozilla" "$HOME/.mozilla" \
@@ -50,6 +53,9 @@ set -- \
     -- /usr/bin/firefox "$@"
 
 mkdir -p "$HOME/.mozilla" "$HOME/.cache/mozilla" "$HOME/Downloads"
+# bind the directory, not the socket, so a KeePassXC restart is picked up;
+# create it so the bind works even if KeePassXC isn't running yet
+mkdir -p "$run/$keepassxc"
 
 exec systemd-run --user --scope --quiet \
     --unit="firefox-sandbox-$$" \
