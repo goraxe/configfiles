@@ -25,11 +25,11 @@ require("lazy").setup({
       "sainnhe/edge",
       priority = 1000,
     },
-    -- import/override with your plugins
-    { dir = config },
-    { dir = plugins },
     { import = "lazyvim.plugins.extras.linting.eslint" },
     { import = "lazyvim.plugins.extras.formatting.prettier" },
+    -- import/override with your plugins
+    { dir = config },
+    { import = "plugins" },
     {
       "neovim/nvim-lspconfig",
       opts = {
@@ -64,6 +64,8 @@ require("lazy").setup({
   }, -- automatically check for plugin updates
   performance = {
     rtp = {
+      -- keep the LazyVim config dir on rtp after lazy's reset so lua/plugins and lua/config resolve
+      paths = { vim.fn.stdpath("config") .. "/LazyVim" },
       -- disable some rtp plugins
       disabled_plugins = {
         "gzip",
